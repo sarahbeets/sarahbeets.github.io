@@ -1,7 +1,7 @@
 /* Intro « Un seul trait »
-   Un point rouille dessine le visage de Sarah, se rétracte, écrit Sarah BEETS en touchant chaque lettre,
-   se pose sur le i de communication, fait tourner le cylindre des expertises, devient le point final de
-   « communication digitale. » puis grandit jusqu'au noir de la photo qui suit.
+   Un point rouille dessine une bulle de message, devient les trois points « en train d'écrire », écrit Sarah BEETS
+   en touchant chaque lettre, devient le point final des mots qui défilent, se pose après « digitale » puis
+   s'ouvre en rond sur la photo de Sarah en noir et blanc.
    Tout est calculé depuis le temps T (0 à 20 temps) dans window.seek(T), sans état gardé d'une image à l'autre. */
 (function () {
   "use strict";
@@ -12,15 +12,16 @@
   var $ = function (s, c) { return (c || root).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || root).querySelectorAll(s)); };
 
-  var pin = $(".intro__pin"), stage = $(".intro__stage"), face = $(".intro__face"), type = $(".intro__type");
-  var dot = $(".intro__dot"), cue = $(".intro__cue"), nameEl = $(".intro__name"), drum = $(".intro__drum"), rot = $(".intro__rot");
-  var digi = $(".intro__digi"), ui = $(".intro__ui"), bar = $(".intro__bar"), fill = $(".intro__bar i"), num = $(".intro__num"), count = $(".intro__count");
-  var paths = $$("path", face);
+  var rimEl = $(".intro__rim"), pin = $(".intro__pin"), stage = $(".intro__stage"), type = $(".intro__type"), photo = $(".intro__photo");
+  var bubble = $(".intro__bubble path"), dot = $(".intro__dot"), typing = $$(".intro__typing"), cue = $(".intro__cue");
+  var nameEl = $(".intro__name"), list = $(".intro__list"), digi = $(".intro__digi");
   var nameCh = $$(".ch", nameEl).filter(function (c) { return !c.classList.contains("ch--sp"); });
-  var words = $$(".intro__w", rot);
-  var comCh = $$(".ch", words[0]);
-  var iCh = $(".ch--i", words[0]);
-  var digiCh = $$(".ch", digi);
+  var words = $$(".intro__w", list), comCh = $$(".ch", words[0]), digiCh = $$(".ch", digi);
+  var match = document.querySelector(".intro + .match");
+  var fin = match ? {
+    kicker: match.querySelector(".match__kicker"), cta: match.querySelector(".match__cta"),
+    lines: Array.prototype.slice.call(match.querySelectorAll(".match__title .line > span"))
+  } : null;
 
   /* ---------- Courbes, toutes fonctions du temps ---------- */
   var clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
@@ -30,196 +31,179 @@
   var expoOut = function (u) { return u >= 1 ? 1 : 1 - Math.pow(2, -10 * u); };
   var expoIn = function (u) { return u <= 0 ? 0 : Math.pow(2, 10 * u - 10); };
   var sineInOut = function (u) { return -(Math.cos(Math.PI * u) - 1) / 2; };
-  /* ressort amorti, sans rebond marqué : dépassement d'environ 4 % */
+  /* ressort amorti, sans rebond marqué */
   function spring(t, w, z) {
     if (t <= 0) return 0;
-    w = w || 11; z = z || .72;
+    w = w || 11; z = z || .74;
     var wd = w * Math.sqrt(1 - z * z);
     return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
   }
-  /* petite impulsion qui retombe, pour l'impact du point sur une lettre */
+  /* petite impulsion qui retombe, pour les impacts */
   function kick(t, w) { if (t <= 0) return 0; w = w || 14; return Math.exp(-6 * t) * Math.sin(w * t); }
 
   /* ---------- Mesures (mise en page, refaites au redimensionnement) ---------- */
-  var M = null;
-  var ctx = document.createElement("canvas").getContext("2d");
+  var M = null, ctx = document.createElement("canvas").getContext("2d");
   function fontOf(el) { var cs = getComputedStyle(el); return cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily; }
-  function lineMetrics(el, top, h) {
+  function baseline(el, top, h) {
     ctx.font = fontOf(el);
-    var size = parseFloat(getComputedStyle(el).fontSize);
-    var m = ctx.measureText("Hxg");
+    var size = parseFloat(getComputedStyle(el).fontSize), m = ctx.measureText("Hxg");
     var fa = m.fontBoundingBoxAscent || size * .92, fd = m.fontBoundingBoxDescent || size * .24;
-    var lineTop = top + (h - size) / 2;
-    return { base: lineTop + (size - (fa + fd)) / 2 + fa, size: size };
+    return top + (h - size) / 2 + (size - (fa + fd)) / 2 + fa;
   }
   function glyphTop(el, ch) { ctx.font = fontOf(el); var m = ctx.measureText(ch); return m.actualBoundingBoxAscent || parseFloat(getComputedStyle(el).fontSize) * .7; }
-  function cx(el, parent) { return parent.offsetLeft + el.offsetLeft + el.offsetWidth / 2; }
-
   function measure() {
-    var fcs = getComputedStyle(face);
-    var m = { faceX: parseFloat(fcs.left), faceY: parseFloat(fcs.top), faceK: parseFloat(fcs.width) / 800 };
-    var lens = paths.map(function (p) { return p.getTotalLength(); }), cum = [], acc = 0;
-    lens.forEach(function (l) { cum.push(acc); acc += l; });
-    m.lens = lens; m.cum = cum; m.total = acc;
-    var nl = lineMetrics(nameEl, nameEl.offsetTop, nameEl.offsetHeight);
-    m.name = nameCh.map(function (c) { return { x: cx(c, nameEl), y: nl.base - glyphTop(nameEl, c.textContent) - 15 }; });
-    var cl = lineMetrics(words[0], drum.offsetTop, drum.offsetHeight);
-    var iTop = glyphTop(words[0], "i");
-    m.tittle = { x: cx(iCh, words[0]), y: cl.base - iTop + 8 };
-    m.comBase = cl.base;
-    var dl = lineMetrics(digi, digi.offsetTop, digi.offsetHeight);
-    var last = digiCh[digiCh.length - 1];
-    m.period = { x: digi.offsetLeft + last.offsetLeft + last.offsetWidth + 24, y: dl.base - 14 };
-    m.barX = ui.offsetLeft + bar.offsetLeft; m.barW = bar.offsetWidth; m.barY = ui.offsetTop + bar.offsetTop + 1.5;
-    m.p0 = paths[0].getPointAtLength(0);
-    var pl = paths[paths.length - 1]; m.pE = pl.getPointAtLength(lens[lens.length - 1]);
+    var m = {};
+    m.len = bubble.getTotalLength();
+    m.b0 = bubble.getPointAtLength(0); m.bE = bubble.getPointAtLength(m.len);
+    var nb = baseline(nameEl, nameEl.offsetTop, nameEl.offsetHeight);
+    m.name = nameCh.map(function (c) { return { x: c.offsetLeft + c.offsetWidth / 2, y: nb - glyphTop(nameEl, c.textContent) - 15 }; });
+    m.nameOrigin = { x: nameEl.offsetWidth, y: nameEl.offsetTop + nameEl.offsetHeight };
+    var lb = baseline(words[0], list.offsetTop, list.offsetHeight);
+    m.period = { x: words[0].offsetWidth + 30, y: lb - 15 };
+    m.period2 = { x: m.period.x, y: baseline(digi, digi.offsetTop, digi.offsetHeight) - 15 };
     m.center = { x: 550, y: 400 };
+    m.typing = [{ x: 470, y: 372 }, { x: 550, y: 372 }, { x: 630, y: 372 }];
+    m.gap = list.offsetHeight;
     M = m;
   }
-  function toStage(pt) { return { x: M.faceX + pt.x * M.faceK, y: M.faceY + pt.y * M.faceK }; }
 
   /* ---------- Chronologie, en temps (120 BPM, un temps par cran) ---------- */
-  var DRAW0 = 1, DRAW1 = 4, RET1 = 4.8;
-  var HOP0 = 5.2, HOPD = 0.3;                 /* touche de la première lettre, puis une lettre tous les 0,3 temps */
-  var NAME_UP = 8, LAND_I = 8.9;
-  var TO_BAR0 = 9.25, TO_BAR1 = 9.7;
-  var TURN = [9.7, 10.7, 11.7, 12.7, 13.7, 14.7], TURND = .55;
-  var BACK0 = 14.85, BACK1 = 15.35;
-  var DIGI0 = 15.35, JUMP0 = 16.3, JUMP1 = 17.2, SHRINK0 = 17.6, SHRINK1 = 18.7, GROW0 = 18.7, GROW1 = 19.9;
+  var DRAW0 = 1, DRAW1 = 3, TYPE0 = 3.05, TYPE1 = 3.45, RET0 = 4.55, RET1 = 5.1;
+  var HOP0 = 5.5, HOPD = .27;
+  var NAME_UP = 8.2, LAND = 9.05;
+  var TURN = [9.7, 10.7, 11.7, 12.7, 13.7, 14.7], TURND = .5;
+  var CLEAN0 = 15.25, DIGI0 = 15.45, JUMP0 = 16.3, JUMP1 = 17.1, SHRINK0 = 17.45, SHRINK1 = 18.3, CENTER1 = 18.8, OPEN0 = 18.8, OPEN1 = 19.85;
 
   function hop(t, t0, t1, a, b, h) {
     var u = seg(t, t0, t1);
     return { x: lerp(a.x, b.x, sineInOut(u)), y: lerp(a.y, b.y, u) - h * 4 * u * (1 - u) };
   }
-  function drawLen(t) { return M.total * sineInOut(seg(t, DRAW0, DRAW1)); }
-  function penAt(L) {
-    for (var i = M.lens.length - 1; i >= 0; i--) if (L >= M.cum[i]) return toStage(paths[i].getPointAtLength(Math.min(M.lens[i], L - M.cum[i])));
-    return toStage(M.p0);
-  }
+  function drawLen(t) { return M.len * sineInOut(seg(t, DRAW0, DRAW1)); }
   function step(t) { var s = 0; for (var k = 0; k < TURN.length; k++) s += expoInOut(seg(t, TURN[k], TURN[k] + TURND)); return s; }
   function nameShift(t) { return expoInOut(seg(t, NAME_UP, NAME_UP + .85)); }
-  function namePos(k, t) {
-    var u = nameShift(t), p = M.name[k];
-    var oy = nameEl.offsetTop + nameEl.offsetHeight, ox = 550;
-    var sc = lerp(1, .42, u), ty = lerp(0, -250, u);
-    return { x: ox + (p.x - ox) * sc, y: oy + ty + (p.y - oy) * sc };
+  /* les trois points de saisie : le premier est le point principal, les deux autres en sortent puis y rentrent */
+  function typingPos(k, t) {
+    var out = spring(t - (TYPE1 + .02 + (k - 1) * .22), 12, .78), back = expoInOut(seg(t, RET0, RET0 + .4));
+    var u = out * (1 - back), a = M.typing[0], b = M.typing[k];
+    var bob = t > 3.9 && t < RET0 + .1 ? -16 * Math.max(0, Math.sin(Math.PI * 4 * (t - 3.9) - k * 1.15)) * (1 - back) : 0;
+    return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) + bob, vis: u > .02 };
   }
-  function barPoint(t) { var f = Math.min(step(t), 5) / 5; return { x: M.barX + f * M.barW, y: M.barY }; }
 
   function dotPos(t) {
     if (t < .5) return M.center;
-    var p0s = toStage(M.p0);
-    if (t < DRAW0) { var u = expoInOut(seg(t, .5, DRAW0)); return { x: lerp(M.center.x, p0s.x, u), y: lerp(M.center.y, p0s.y, u) }; }
-    if (t < DRAW1) return penAt(drawLen(t));
-    var pE = toStage(M.pE);
-    if (t < RET1) return pE;
-    if (t < HOP0) return hop(t, RET1, HOP0, pE, M.name[0], 220);
+    if (t < DRAW0) { var u = expoInOut(seg(t, .5, DRAW0)); return { x: lerp(M.center.x, M.b0.x, u), y: lerp(M.center.y, M.b0.y, u) }; }
+    if (t < DRAW1) return bubble.getPointAtLength(drawLen(t));
+    if (t < TYPE0) return M.bE;
+    if (t < TYPE1) return hop(t, TYPE0, TYPE1, M.bE, M.typing[0], 120);
+    if (t < HOP0 - .5) {
+      var bob = t > 3.9 && t < RET0 + .1 ? -16 * Math.max(0, Math.sin(Math.PI * 4 * (t - 3.9))) * (1 - expoInOut(seg(t, RET0, RET0 + .4))) : 0;
+      return { x: M.typing[0].x, y: M.typing[0].y + bob };
+    }
+    if (t < HOP0) return hop(t, HOP0 - .5, HOP0, M.typing[0], M.name[0], 200);
     var last = nameCh.length - 1;
     if (t < HOP0 + last * HOPD) {
       var k = Math.floor((t - HOP0) / HOPD), a = M.name[k], b = M.name[k + 1];
       return hop(t, HOP0 + k * HOPD, HOP0 + (k + 1) * HOPD, a, b, 70 + Math.abs(b.x - a.x) * .25);
     }
     if (t < NAME_UP) return M.name[last];
-    if (t < LAND_I) return hop(t, NAME_UP, LAND_I, M.name[last], M.tittle, 150);
-    if (t < TO_BAR0) return M.tittle;
-    if (t < TO_BAR1) return hop(t, TO_BAR0, TO_BAR1, M.tittle, { x: M.barX, y: M.barY }, 60);
-    if (t < BACK0) return barPoint(t);
-    if (t < BACK1) return hop(t, BACK0, BACK1, { x: M.barX + M.barW, y: M.barY }, M.tittle, 120);
-    if (t < JUMP0) return M.tittle;
-    if (t < JUMP1) return hop(t, JUMP0, JUMP1, M.tittle, M.period, 260);
-    return M.period;
+    if (t < LAND) return hop(t, NAME_UP, LAND, M.name[last], M.period, 170);
+    if (t < JUMP0) return M.period;
+    if (t < JUMP1) return hop(t, JUMP0, JUMP1, M.period, M.period2, 230);
+    if (t < SHRINK1) return M.period2;
+    var c = expoInOut(seg(t, SHRINK1, CENTER1));
+    return { x: lerp(M.period2.x, M.center.x, c), y: lerp(M.period2.y, M.center.y, c) };
+  }
+  function dotSize(t) {
+    /* le point prend la taille d'un point de saisie dans la bulle */
+    return lerp(1, 1.5, expoInOut(seg(t, TYPE0, TYPE1))) - .5 * expoInOut(seg(t, HOP0 - .5, HOP0));
   }
 
   /* ---------- La fonction qui pose une image ---------- */
-  var DARK = [15, 13, 14], RUST = [168, 67, 9];
   window.seek = function (t) {
     if (!M) return;
-    /* point de départ, consigne */
+    var s = parseFloat(stage.style.getPropertyValue("--s")) || 1;
     cue.style.opacity = 1 - seg(t, .15, .5);
     cue.style.transform = "translateY(" + (expoIn(seg(t, .15, .5)) * 30) + "px)";
 
-    /* le trait : dessin puis rétraction dans le point */
-    var Ld = t < DRAW1 ? drawLen(t) : M.total;
-    var Lr = M.total * expoInOut(seg(t, DRAW1, RET1));
-    for (var i = 0; i < paths.length; i++) {
-      var len = M.lens[i], a = clamp(Lr - M.cum[i], 0, len), b = clamp(Ld - M.cum[i], 0, len);
-      var vis = b - a;
-      paths[i].style.visibility = vis <= .01 ? "hidden" : "visible";
-      paths[i].style.strokeDasharray = Math.max(vis, .01) + " " + (len * 2 + 1);
-      paths[i].style.strokeDashoffset = -a;
-    }
-    face.style.visibility = t >= RET1 || t < DRAW0 ? "hidden" : "visible";
+    /* la bulle : tracée puis effacée */
+    var Ld = t < DRAW1 ? drawLen(t) : M.len, Lr = M.len * expoInOut(seg(t, RET0, RET1)), vis = Ld - Lr;
+    bubble.style.visibility = vis <= .01 ? "hidden" : "visible";
+    bubble.style.strokeDasharray = Math.max(vis, .01) + " " + (M.len * 2 + 1);
+    bubble.style.strokeDashoffset = -Lr;
+
+    /* les deux autres points de saisie */
+    typing.forEach(function (el, i) {
+      var p = typingPos(i + 1, t);
+      el.style.opacity = p.vis ? 1 : 0;
+      el.style.transform = "translate(" + p.x.toFixed(2) + "px," + p.y.toFixed(2) + "px) scale(1.5)";
+    });
 
     /* Sarah BEETS : chaque lettre se dresse quand le point la touche */
     var up = nameShift(t);
-    nameEl.style.transform = "translateY(" + lerp(0, -250, up) + "px) scale(" + lerp(1, .42, up) + ")";
+    nameEl.style.transform = "translateY(" + lerp(0, -320, up) + "px) scale(" + lerp(1, .4, up) + ")";
     nameCh.forEach(function (c, k) {
-      var tk = HOP0 + k * HOPD, s = spring(t - tk + .02, 13, .74), d = kick(t - tk, 16) * .12;
-      c.style.opacity = s > 0 ? 1 : 0;
-      c.style.transform = "translateY(" + ((1 - s) * 55) + "%) scaleY(" + (s * (1 - d)).toFixed(4) + ")";
+      var tk = HOP0 + k * HOPD, sp = spring(t - tk + .02, 13, .74), d = kick(t - tk, 16) * .12;
+      c.style.opacity = sp > 0 ? 1 : 0;
+      c.style.transform = "translateY(" + ((1 - sp) * 55) + "%) scaleY(" + (sp * (1 - d)).toFixed(4) + ")";
     });
 
-    /* communication se lève, le point vient faire le i */
-    comCh.forEach(function (c, k) {
-      var tk = NAME_UP + .2 + k * .04, s = spring(t - tk, 12, .74);
-      var land = c === iCh ? kick(t - LAND_I, 15) * .16 : 0;
-      var wave = kick(t - JUMP1 - k * .025, 15) * .1;
-      c.style.opacity = s > 0 ? 1 : 0;
-      c.style.transform = "translateY(" + ((1 - s) * 70 + wave * 40) + "%) scaleY(" + (s * (1 - land)).toFixed(4) + ")";
-    });
-
-    /* le cylindre : passage en 3D puis un mot par temps */
+    /* la liste des mots : le mot actif en noir, les voisins en gris clair, le point en point final */
     var st = step(t), eps = .02, vel = Math.abs(step(t + eps) - step(t - eps)) / (2 * eps);
-    rot.style.transform = "translateZ(-130px) rotateX(" + (st * 60) + "deg)";
+    var clean = 1 - expoInOut(seg(t, CLEAN0, CLEAN0 + .45)), listIn = expoOut(seg(t, LAND - .1, LAND + .5));
     words.forEach(function (w, k) {
-      var ang = (st - k) * 60, c = Math.cos(ang * Math.PI / 180);
-      w.style.transform = "rotateX(" + (-k * 60) + "deg) translateZ(130px)";
-      w.style.opacity = k === 0 && t < TURN[0] ? 1 : clamp((c - .5) / .5, 0, 1);
+      var d = Math.abs(k - st);
+      var op = d < 1 ? lerp(1, .16, d) : d < 1.6 ? lerp(.16, 0, (d - 1) / .6) : 0;
+      if (k > 0) op *= listIn;
+      if (k !== 6 && k !== 0) op *= clean;
+      if (k === 0 && st > .5) op *= clean;
+      w.style.opacity = op.toFixed(3);
+      w.style.transform = "translateY(" + ((k - st) * M.gap).toFixed(2) + "px)";
+      w.style.visibility = op < .005 ? "hidden" : "visible";
     });
-    drum.style.filter = vel > .05 ? "blur(" + Math.min(vel * 2.4, 7).toFixed(2) + "px)" : "none";
+    list.style.filter = vel > .3 ? "blur(" + Math.min((vel - .3) * 1.6, 4).toFixed(2) + "px)" : "none";
+    comCh.forEach(function (c, k) {
+      var tk = NAME_UP + .2 + k * .04, sp = spring(t - tk, 12, .74);
+      c.style.opacity = sp > 0 ? 1 : 0;
+      c.style.transform = "translateY(" + ((1 - sp) * 70) + "%) scaleY(" + sp.toFixed(4) + ")";
+    });
 
-    /* l'interface : compteur et barre dont le point est la tête */
-    var uiIn = expoOut(seg(t, TO_BAR0 + .1, TO_BAR1 + .2)), uiOut = expoInOut(seg(t, BACK0, BACK0 + .45));
-    ui.style.opacity = uiIn > 0 && uiOut < 1 ? 1 : 0;
-    bar.style.transformOrigin = uiOut > 0 ? "100% 50%" : "0 50%";
-    bar.style.transform = "scaleX(" + (uiOut > 0 ? 1 - uiOut : uiIn) + ")";
-    fill.style.setProperty("--f", (Math.min(st, 5) / 5).toFixed(4));
-    var n = clamp(Math.round(st), 1, 5), fr = st - Math.round(st);
-    num.textContent = "0" + n;
-    num.style.transform = "translateY(" + (st < 5.5 ? -fr * 40 : 0) + "%)";
-    count.style.transform = "translateY(" + ((1 - uiIn) * 100 + uiOut * 100) + "%)";
-    count.style.opacity = (1 - uiOut) * uiIn;
-
-    /* digitale se lève sous communication */
+    /* digitale se lève sous communication, puis une vague quand le point s'y pose */
     digiCh.forEach(function (c, k) {
-      var tk = DIGI0 + k * .06, s = spring(t - tk, 12, .74), wave = kick(t - JUMP1 - (13 + k) * .025, 15) * .1;
-      c.style.opacity = s > 0 ? 1 : 0;
-      c.style.transform = "translateY(" + ((1 - s) * 70 + wave * 40) + "%) scaleY(" + s.toFixed(4) + ")";
+      var tk = DIGI0 + k * .06, sp = spring(t - tk, 12, .74), wave = kick(t - JUMP1 - k * .03, 15) * .1;
+      c.style.opacity = sp > 0 ? 1 : 0;
+      c.style.transform = "translateY(" + ((1 - sp) * 70 + wave * 40) + "%) scaleY(" + sp.toFixed(4) + ")";
     });
 
-    /* le point : position, étirement selon la vitesse */
+    /* le point : position, taille, étirement selon la vitesse, petit tassement à chaque mot */
     var P = dotPos(t), Pa = dotPos(t - .01), Pb = dotPos(t + .01);
-    var vx = (Pb.x - Pa.x) / .02, vy = (Pb.y - Pa.y) / .02, sp = Math.sqrt(vx * vx + vy * vy);
-    var str = t >= GROW0 ? 0 : Math.min(sp / 1800, .9), angle = Math.atan2(vy, vx) * 180 / Math.PI;
+    var vx = (Pb.x - Pa.x) / .02, vy = (Pb.y - Pa.y) / .02, speed = Math.sqrt(vx * vx + vy * vy);
+    var str = t >= OPEN0 ? 0 : Math.min(speed / 1800, .9), ang = str > 0 ? Math.atan2(vy, vx) * 180 / Math.PI : 0;
+    var tap = 0;
+    TURN.forEach(function (tk) { tap += kick(t - (tk + TURND * .55), 16) * .22; });
+    tap += kick(t - LAND, 15) * .25 + kick(t - JUMP1, 15) * .25;
 
     /* tout se resserre dans le point final */
     var sh = expoIn(seg(t, SHRINK0, SHRINK1));
-    type.style.transformOrigin = M.period.x + "px " + M.period.y + "px";
+    type.style.transformOrigin = M.period2.x + "px " + M.period2.y + "px";
     type.style.transform = "scale(" + (1 - sh).toFixed(4) + ")";
     type.style.visibility = sh >= .999 ? "hidden" : "visible";
     type.style.filter = sh > .02 && sh < .98 ? "blur(" + (sh * 6).toFixed(2) + "px)" : "none";
 
-    /* puis il grandit jusqu'au noir de la photo */
-    var g = expoIn(seg(t, GROW0, GROW1));
-    var s = parseFloat(getComputedStyle(stage).getPropertyValue("--s")) || 1;
-    var cover = Math.hypot(window.innerWidth, window.innerHeight) / s / 13 * 1.1;
-    var scale = 1 + g * cover;
-    var cm = seg(t, GROW0, GROW0 + .5);
-    var col = RUST.map(function (v, k) { return Math.round(lerp(v, DARK[k], cm)); });
-    dot.style.background = "rgb(" + col.join(",") + ")";
-    dot.style.transform = "translate(" + P.x.toFixed(2) + "px," + P.y.toFixed(2) + "px) rotate(" + (str > 0 ? angle : 0).toFixed(1) + "deg) scale(" + ((1 + str) * scale).toFixed(4) + "," + ((1 - str * .45) * scale).toFixed(4) + ")";
+    /* puis il s'ouvre en rond sur la photo : un liseré rouille autour, la photo dedans */
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var X = vw / 2 + (P.x - 550) * s, Y = vh / 2 + (P.y - 400) * s;
+    var far = Math.max(Math.hypot(X, Y), Math.hypot(vw - X, Y), Math.hypot(X, vh - Y), Math.hypot(vw - X, vh - Y));
+    var o = expoIn(seg(t, OPEN0, OPEN1));
+    var rPx = 13 * s * dotSize(t) + o * (far + 40);
+    var rim = 6 * s;
+    photo.style.clipPath = o > 0 ? "circle(" + Math.max(0, rPx - rim).toFixed(1) + "px at " + X.toFixed(1) + "px " + Y.toFixed(1) + "px)" : "circle(0px at 50% 50%)";
+    photo.style.visibility = o > 0 ? "visible" : "hidden";
+    rimEl.style.clipPath = "circle(" + rPx.toFixed(1) + "px at " + X.toFixed(1) + "px " + Y.toFixed(1) + "px)";
+    rimEl.style.visibility = o > 0 ? "visible" : "hidden";
+    dot.style.visibility = o > 0 ? "hidden" : "visible";
+    var scale = rPx / (13 * s);
+    dot.style.transform = "translate(" + P.x.toFixed(2) + "px," + P.y.toFixed(2) + "px) rotate(" + ang.toFixed(1) + "deg) scale(" + ((1 + str + tap) * scale).toFixed(4) + "," + ((1 - str * .45 - tap) * scale).toFixed(4) + ")";
     dot.style.filter = str > .2 ? "blur(" + ((str - .2) * 3).toFixed(2) + "px)" : "none";
-    pin.style.background = g >= 1 ? "#0F0D0E" : "#fff";
   };
 
   /* ---------- Défilement -> temps ---------- */
@@ -233,11 +217,24 @@
     var r = root.getBoundingClientRect(), span = r.height - window.innerHeight;
     return { p: span > 0 ? clamp(-r.top / span, 0, 1) : 1, bottom: r.bottom };
   }
-  var lastT = -1;
+  /* la question de fin se lève quand on continue à défiler sur la photo */
+  function finale(past) {
+    if (!fin) return;
+    var e = function (k) { return expoOut(seg(past, k * .12, k * .12 + .55)); };
+    if (fin.kicker) { fin.kicker.style.opacity = e(0); fin.kicker.style.transform = "translateY(" + ((1 - e(0)) * 24) + "px)"; }
+    fin.lines.forEach(function (l, k) { l.style.transform = "translateY(" + ((1 - e(k + 1)) * 108) + "%)"; });
+    if (fin.cta) { fin.cta.style.opacity = e(3); fin.cta.style.transform = "translateY(" + ((1 - e(3)) * 24) + "px)"; }
+  }
+  var lastT = -1, lastPast = -1;
   function frame() {
-    var pr = progress(), t = typeof window.__introT === "number" ? window.__introT : reduce ? 17.3 : pr.p * T_END;
+    var pr = progress(), vh = window.innerHeight;
+    var t = typeof window.__introT === "number" ? window.__introT : reduce ? 17.2 : pr.p * T_END;
     if (t !== lastT) { lastT = t; window.seek(t); }
-    doc.classList.toggle("intro-on", !reduce && pr.bottom > window.innerHeight * .5 && t < 19.7);
+    var done = !reduce && pr.p >= 1 && typeof window.__introT !== "number";
+    pin.style.opacity = done ? "0" : "1";
+    var past = reduce ? 1 : clamp((vh - pr.bottom) / (vh * .3), 0, 1);
+    if (past !== lastPast) { lastPast = past; finale(past); }
+    doc.classList.toggle("intro-on", !reduce && pr.p < .995 && pr.bottom > 0);
     requestAnimationFrame(frame);
   }
   function start() { fit(); lastT = -1; requestAnimationFrame(frame); }
