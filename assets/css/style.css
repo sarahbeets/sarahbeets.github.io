@@ -1352,3 +1352,11 @@ html.intro-on .site-header, html.intro-on .totop { opacity: 0 !important; transf
   .intro__photo { display: none; }
   .intro + .match { margin-top: 0; }
 }
+
+/* ForgeMe et espaces statistiques en ligne */
+.sblock__lead { max-width: 62ch; color: var(--ink-2); margin: 0 0 clamp(1.4rem, 3vw, 2rem); }
+.ads--forgeme { columns: 5 11rem; }
+.sblock__links { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
+.deck__slide a { display: block; border-radius: var(--r-tile); }
+.deck__slide a img { box-shadow: 0 0 0 1px var(--line); transition: transform .5s var(--ease); }
+.deck__slide a:hover img { transform: translateY(-4px); }
