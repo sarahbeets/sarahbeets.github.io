@@ -1361,3 +1361,10 @@ html.intro-on .site-header, html.intro-on .totop { opacity: 0 !important; transf
 .deck__slide a img { box-shadow: 0 0 0 1px var(--line); transition: transform .5s var(--ease); }
 .deck__slide a:hover img { transform: translateY(-4px); }
 .ads--pubs { columns: 4 12rem; }
+.lead-stats p { margin: 0 0 .9rem; }
+.lead-stats .lead-stats__hook { color: var(--ink); font-size: 1.15em; }
+.lead-stats .checklist { margin: 0 0 1.2rem; }
+.lead-stats__ex { display: grid; gap: .9rem; margin: 0; }
+.lead-stats__ex div { padding-left: 1rem; border-left: 2px solid var(--rust); }
+.lead-stats__ex dt { color: var(--ink); font-weight: 500; }
+.lead-stats__ex dd { margin: .15rem 0 0; }
