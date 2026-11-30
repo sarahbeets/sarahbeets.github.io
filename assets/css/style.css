@@ -1360,3 +1360,4 @@ html.intro-on .site-header, html.intro-on .totop { opacity: 0 !important; transf
 .deck__slide a { display: block; border-radius: var(--r-tile); }
 .deck__slide a img { box-shadow: 0 0 0 1px var(--line); transition: transform .5s var(--ease); }
 .deck__slide a:hover img { transform: translateY(-4px); }
+.ads--pubs { columns: 4 12rem; }
