@@ -195,17 +195,16 @@
     var X = vw / 2 + (P.x - 550) * s, Y = vh / 2 + (P.y - 400) * s;
     var far = Math.max(Math.hypot(X, Y), Math.hypot(vw - X, Y), Math.hypot(X, vh - Y), Math.hypot(vw - X, vh - Y));
     var o = expoIn(seg(t, OPEN0, OPEN1));
-    var rPx = o * (far + 40);
+    var rPx = 13 * s * dotSize() + o * (far + 40);
     var rim = 6 * s;
     photo.style.clipPath = o > 0 ? "circle(" + Math.max(0, rPx - rim).toFixed(1) + "px at " + X.toFixed(1) + "px " + Y.toFixed(1) + "px)" : "circle(0px at 50% 50%)";
     photo.style.visibility = o > 0 ? "visible" : "hidden";
     rimEl.style.clipPath = "circle(" + rPx.toFixed(1) + "px at " + X.toFixed(1) + "px " + Y.toFixed(1) + "px)";
     rimEl.style.visibility = o > 0 ? "visible" : "hidden";
-    /* le point saute sur Sarah BEETS puis se rétracte pendant son dernier saut, il ne se pose plus après les mots */
-    var gone = expoIn(seg(t, NAME_UP + .15, LAND - .1));
-    dot.style.visibility = gone >= .999 ? "hidden" : "visible";
-    var scale = 1 - gone;
+    dot.style.visibility = o > 0 ? "hidden" : "visible";
+    var scale = rPx / (13 * s);
     dot.style.transform = "translate(" + P.x.toFixed(2) + "px," + P.y.toFixed(2) + "px) rotate(" + ang.toFixed(1) + "deg) scale(" + ((1 + str + tap) * scale).toFixed(4) + "," + ((1 - str * .45 - tap) * scale).toFixed(4) + ")";
+    dot.style.filter = str > .2 ? "blur(" + ((str - .2) * 3).toFixed(2) + "px)" : "none";
   };
 
   /* ---------- Défilement -> temps ---------- */
