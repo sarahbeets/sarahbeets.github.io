@@ -201,8 +201,10 @@
     photo.style.visibility = o > 0 ? "visible" : "hidden";
     rimEl.style.clipPath = "circle(" + rPx.toFixed(1) + "px at " + X.toFixed(1) + "px " + Y.toFixed(1) + "px)";
     rimEl.style.visibility = o > 0 ? "visible" : "hidden";
-    dot.style.visibility = "hidden";
-    var scale = rPx / (13 * s);
+    /* le point saute sur Sarah BEETS puis se rétracte pendant son dernier saut, il ne se pose plus après les mots */
+    var gone = expoIn(seg(t, NAME_UP + .15, LAND - .1));
+    dot.style.visibility = gone >= .999 ? "hidden" : "visible";
+    var scale = 1 - gone;
     dot.style.transform = "translate(" + P.x.toFixed(2) + "px," + P.y.toFixed(2) + "px) rotate(" + ang.toFixed(1) + "deg) scale(" + ((1 + str + tap) * scale).toFixed(4) + "," + ((1 - str * .45 - tap) * scale).toFixed(4) + ")";
   };
 

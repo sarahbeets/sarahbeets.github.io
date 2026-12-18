@@ -1327,7 +1327,6 @@ html.has-sheet .site-header { z-index: 50; }
 .intro__name { top: 330px; height: 150px; font-size: 140px; letter-spacing: -.045em; transform-origin: 100% 100%; }
 .intro__name .ch, .intro__digi .ch, .intro__w .ch { display: inline-block; transform-origin: 50% 85%; }
 .intro__name, .intro__w, .intro__digi, .intro__type { will-change: transform, opacity; backface-visibility: hidden; }
-.intro__dot { display: none; }
 .intro__list { position: absolute; left: 0; top: 320px; width: 100%; height: 130px; }
 .intro__w { top: 0; height: 130px; font-size: 120px; letter-spacing: -.05em; }
 .intro__digi { top: 450px; height: 130px; font-size: 120px; letter-spacing: -.05em; color: var(--rust); }
