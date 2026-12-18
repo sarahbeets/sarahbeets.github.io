@@ -163,7 +163,6 @@
       w.style.transform = "translateY(" + ((k - st) * M.gap).toFixed(2) + "px)";
       w.style.visibility = op < .005 ? "hidden" : "visible";
     });
-    list.style.filter = vel > .3 ? "blur(" + Math.min((vel - .3) * 1.6, 4).toFixed(2) + "px)" : "none";
     comCh.forEach(function (c, k) {
       var tk = NAME_UP + .2 + k * .04, sp = spring(t - tk, 12, .74);
       c.style.opacity = sp > 0 ? 1 : 0;
@@ -190,23 +189,21 @@
     type.style.transformOrigin = M.period2.x + "px " + M.period2.y + "px";
     type.style.transform = "scale(" + (1 - sh).toFixed(4) + ")";
     type.style.visibility = sh >= .999 ? "hidden" : "visible";
-    type.style.filter = sh > .02 && sh < .98 ? "blur(" + (sh * 6).toFixed(2) + "px)" : "none";
 
     /* puis il s'ouvre en rond sur la photo : un liseré rouille autour, la photo dedans */
     var vw = window.innerWidth, vh = window.innerHeight;
     var X = vw / 2 + (P.x - 550) * s, Y = vh / 2 + (P.y - 400) * s;
     var far = Math.max(Math.hypot(X, Y), Math.hypot(vw - X, Y), Math.hypot(X, vh - Y), Math.hypot(vw - X, vh - Y));
     var o = expoIn(seg(t, OPEN0, OPEN1));
-    var rPx = 13 * s * dotSize() + o * (far + 40);
+    var rPx = o * (far + 40);
     var rim = 6 * s;
     photo.style.clipPath = o > 0 ? "circle(" + Math.max(0, rPx - rim).toFixed(1) + "px at " + X.toFixed(1) + "px " + Y.toFixed(1) + "px)" : "circle(0px at 50% 50%)";
     photo.style.visibility = o > 0 ? "visible" : "hidden";
     rimEl.style.clipPath = "circle(" + rPx.toFixed(1) + "px at " + X.toFixed(1) + "px " + Y.toFixed(1) + "px)";
     rimEl.style.visibility = o > 0 ? "visible" : "hidden";
-    dot.style.visibility = o > 0 ? "hidden" : "visible";
+    dot.style.visibility = "hidden";
     var scale = rPx / (13 * s);
     dot.style.transform = "translate(" + P.x.toFixed(2) + "px," + P.y.toFixed(2) + "px) rotate(" + ang.toFixed(1) + "deg) scale(" + ((1 + str + tap) * scale).toFixed(4) + "," + ((1 - str * .45 - tap) * scale).toFixed(4) + ")";
-    dot.style.filter = str > .2 ? "blur(" + ((str - .2) * 3).toFixed(2) + "px)" : "none";
   };
 
   /* ---------- Défilement -> temps ---------- */
@@ -237,10 +234,15 @@
     pin.style.opacity = done ? "0" : "1";
     var past = reduce ? 1 : clamp((vh - pr.bottom) / (vh * .3), 0, 1);
     if (past !== lastPast) { lastPast = past; finale(past); }
-    doc.classList.toggle("intro-on", !reduce && pr.p < .995 && pr.bottom > 0);
-    requestAnimationFrame(frame);
+    var on = !reduce && pr.p < .995 && pr.bottom > 0;
+    if (on !== lastOn) { lastOn = on; doc.classList.toggle("intro-on", on); }
+    if (!useTicker) requestAnimationFrame(frame);
   }
-  function start() { fit(); lastT = -1; requestAnimationFrame(frame); }
+  var lastOn = null, useTicker = !!(window.gsap && window.gsap.ticker && window.Lenis && !reduce);
+  function start() {
+    fit(); lastT = -1;
+    if (useTicker) window.gsap.ticker.add(frame); else requestAnimationFrame(frame);
+  }
   var ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
   ready.then(start, start);
   window.addEventListener("resize", function () { fit(); lastT = -1; });
